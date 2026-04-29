@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hybrid TLS 1.3 Handshake Simulator (X25519 + ML-KEM-768 + Dilithium-2)</title>
+<meta name="description" content="Interactive post-quantum hybrid TLS 1.3 handshake simulator with key exchange (X25519 + ML-KEM-768) and authentication (Dilithium-2).">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:14px}
+body{background:#f8f9fa;color:#202122;font-family:'Libre Baskerville',Georgia,serif;font-weight:400;line-height:1.65;padding:1.5rem 2rem;max-width:1100px;margin:0 auto}
+h1{font-size:1.7rem;font-weight:700;border-bottom:1px solid #a2a9b1;padding-bottom:0.3rem;margin-bottom:0.4rem}
+h2{font-size:1.15rem;font-weight:700;margin:1.5rem 0 0.5rem 0;border-bottom:1px solid #a2a9b1;padding-bottom:0.2rem}
+.lead{font-size:0.95rem;margin-bottom:1rem;line-height:1.7}
+.panel{background:#fff;border:1px solid #a2a9b1;margin-bottom:1rem;overflow:hidden}
+.panel-header{background:#3a3f6e;color:#fff;font-size:13px;font-weight:700;padding:4px 8px}
+.panel-body{padding:0.5rem}
+.controls{display:flex;gap:0.5rem;align-items:center;margin-bottom:1rem;flex-wrap:wrap}
+.btn{font-family:'Libre Baskerville',Georgia,serif;font-size:12px;background:#f8f9fa;color:#202122;border:1px solid #a2a9b1;padding:3px 10px;cursor:pointer;transition:background 200ms}
+.btn:hover{background:#eaecf0}
+.btn:disabled{opacity:0.45;cursor:default}
+.progress-bar{font-size:11px;color:#54595d;margin-bottom:1rem;line-height:1.8;word-spacing:0.05em}
+.progress-bar .step{margin-right:0.1rem}
+.progress-bar .step.active{color:#202122;font-weight:700;text-decoration:underline}
+.progress-bar .step.done{color:#14866d}
+.progress-bar .sep{margin:0 0.1rem;color:#a2a9b1}
+.three-panel{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:0;border:1px solid #a2a9b1;margin-bottom:1rem}
+.three-panel>.panel{border:none;margin:0}
+.three-panel>.panel+.panel{border-left:1px solid #a2a9b1}
+table.wiki{width:100%;border-collapse:collapse;font-size:12px}
+table.wiki th,table.wiki td{border:1px solid #a2a9b1;padding:4px 6px;text-align:left;vertical-align:top}
+table.wiki thead th{background:#eaecf0;font-weight:700}
+table.wiki tbody tr:nth-child(even){background:#f8f9fa}
+table.wiki tbody tr:nth-child(odd){background:#fff}
+code,.hex{font-family:'Courier New',monospace;font-size:12px;color:#000;background:#f8f9fa;border:1px solid #a2a9b1;padding:1px 4px;word-break:break-all}
+.hex-block{font-family:'Courier New',monospace;font-size:11px;background:#f8f9fa;border:1px solid #a2a9b1;padding:6px 8px;margin:0.3rem 0;word-break:break-all;line-height:1.5}
+.muted{color:#54595d;font-size:11px}
+sup.mock{color:#ac6600;font-size:9px;font-weight:700;cursor:help}
+.field{margin-bottom:0.4rem}
+.field-label{font-size:11px;font-weight:700;color:#54595d;margin-bottom:2px}
+.field-value{transition:background-color 200ms ease}
+.field-value.flash{background-color:#eaf3fb}
+.equation-block{background:#fff;border:1px solid #a2a9b1;padding:0.8rem 1rem;margin:0.5rem 0 1rem 0;font-family:'Courier New',monospace;font-size:13px;text-align:center;line-height:1.8}
+.notice{border:1px solid;padding:8px 12px;margin:0.5rem 0;font-size:13px}
+.notice.success{border-color:#14866d;background:#f0faf7;color:#14866d}
+.notice.error{border-color:#cc3333;background:#fdf2f2;color:#cc3333}
+.notice.warning{border-color:#ac6600;background:#fef6e7;color:#ac6600}
+.notice.info{border-color:#3366cc;background:#eaf3fb;color:#202122}
+.tables-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem}
+table.wiki.security thead th{background:#3a3f6e;color:#fff}
+table.wiki.threat thead th{background:#8b0000;color:#fff}
+.references{font-size:12px;line-height:1.7;margin-top:0.5rem}
+.references ol{padding-left:1.5rem}
+.channel-scroll{max-height:360px;overflow-y:auto}
+.edu-box{background:#fff;border:1px solid #a2a9b1;padding:0.6rem 0.8rem;margin:0.5rem 0;font-size:13px;line-height:1.65}
+.edu-box b{color:#202122}
+@media print{body{background:#fff;padding:0}.panel-header{background:#eaecf0!important;color:#202122!important}.btn,.controls{display:none}table.wiki.security thead th,table.wiki.threat thead th{background:#eaecf0!important;color:#202122!important}}
+</style>
+</head>
+<body>
+
+<h1 id="page-title">Hybrid TLS 1.3 Handshake Simulator</h1>
+
+<p class="lead">
+A <b>hybrid TLS 1.3 handshake</b> combines a classical elliptic-curve key exchange (X25519 / ECDH) with a post-quantum key encapsulation mechanism (ML-KEM-768) and post-quantum authentication (Dilithium-2 / ML-DSA-44) to establish a secure channel resistant to both classical and quantum adversaries. This simulator executes the full handshake step-by-step — covering <em>both</em> key exchange and authentication — using real WebCrypto operations alongside clearly-labelled deterministic post-quantum mocks.
+</p>
+
+<!-- QUANTUM THREAT MODEL (Priority 3) -->
+<h2>Quantum Threat Model</h2>
+<div class="notice warning" style="margin-bottom:0.5rem;">
+<b>⚠ "Store Now, Decrypt Later" (SNDL)</b> — A quantum adversary can record today's TLS traffic and decrypt it retroactively once a scalable quantum computer is available. This makes post-quantum key exchange <em>urgent</em>, even before quantum computers exist at scale. <span class="muted">[SoK §2, Observation 5]</span>
+</div>
+
+<div class="panel" style="margin-bottom:1rem;">
+<div class="panel-header" style="background:#8b0000;">Quantum Resistance of Classical Cryptography (SoK Table 2)</div>
+<div class="panel-body">
+<table class="wiki threat">
+<thead><tr><th>Primitive</th><th>Algorithm</th><th>Quantum-Resistant?</th></tr></thead>
+<tbody>
+<tr><td>Symmetric cipher</td><td>AES</td><td style="color:#ac6600;">⚠ Requires larger keys (256-bit)</td></tr>
+<tr><td>Hash function</td><td>SHA-256 / SHA-384</td><td style="color:#14866d;">✓ Secure (with sufficient output size)</td></tr>
+<tr><td>Key exchange</td><td>(EC)DH</td><td style="color:#cc3333;font-weight:700;">✗ Broken by Shor's algorithm</td></tr>
+<tr><td>Digital signature</td><td>RSA / (EC)DSA</td><td style="color:#cc3333;font-weight:700;">✗ Broken by Shor's algorithm</td></tr>
+</tbody>
+</table>
+<p class="muted" style="margin-top:0.4rem;">Source: Chen et al., NIST IR 8105 (2016). This simulator replaces both vulnerable primitives: ECDH → hybrid X25519+ML-KEM-768, ECDSA → Dilithium-2.</p>
+</div>
+</div>
+
+<!-- WEBCRYPTO ERROR -->
+<div id="webcrypto-error" class="notice warning" style="display:none;">
+<b>⚠ WebCrypto API unavailable.</b> This browser does not support <code>window.crypto.subtle</code>. Please use a modern browser with HTTPS or localhost.
+</div>
+
+<!-- CONTROLS -->
+<div class="controls" id="controls">
+<button class="btn" id="btn-auto">Run full handshake</button>
+<button class="btn" id="btn-step">Next step</button>
+<button class="btn" id="btn-reset">Reset</button>
+<span class="muted" id="status-label">Ready</span>
+</div>
+
+<!-- PROGRESS -->
+<div class="progress-bar" id="progress-bar"></div>
+
+<!-- HANDSHAKE EXECUTION -->
+<h2>Handshake Execution</h2>
+<div class="three-panel">
+<!-- CLIENT STATE -->
+<div class="panel">
+<div class="panel-header">Client State</div>
+<div class="panel-body" id="client-state">
+<div class="field"><div class="field-label">X25519 Public Key</div><div class="field-value muted" id="c-x25519-pub">—</div></div>
+<div class="field"><div class="field-label">ML-KEM-768 Public Key<sup class="mock">[mock]</sup></div><div class="field-value muted" id="c-kyber-pub">—</div></div>
+<div class="field"><div class="field-label">ss₁ (ECDH shared secret)</div><div class="field-value muted" id="c-ss1">—</div></div>
+<div class="field"><div class="field-label">ss₂ (ML-KEM shared secret)<sup class="mock">[mock]</sup></div><div class="field-value muted" id="c-ss2">—</div></div>
+<div class="field"><div class="field-label">Dilithium-2 Signature Verification<sup class="mock">[mock]</sup></div><div class="field-value muted" id="c-sig-verify">—</div></div>
+<div class="field"><div class="field-label">Master Secret</div><div class="field-value muted" id="c-master">—</div></div>
+<div class="field"><div class="field-label">Finished MAC</div><div class="field-value muted" id="c-finished">—</div></div>
+</div>
+</div>
+<!-- CHANNEL LOG -->
+<div class="panel">
+<div class="panel-header">Channel Log</div>
+<div class="panel-body channel-scroll">
+<table class="wiki" id="channel-table">
+<thead><tr><th>Dir</th><th>Message</th><th>Key Material</th><th>Size</th></tr></thead>
+<tbody id="channel-body"></tbody>
+</table>
+</div>
+</div>
+<!-- SERVER STATE -->
+<div class="panel">
+<div class="panel-header">Server State</div>
+<div class="panel-body" id="server-state">
+<div class="field"><div class="field-label">X25519 Public Key</div><div class="field-value muted" id="s-x25519-pub">—</div></div>
+<div class="field"><div class="field-label">ML-KEM-768 Ciphertext<sup class="mock">[mock]</sup></div><div class="field-value muted" id="s-kyber-ct">—</div></div>
+<div class="field"><div class="field-label">Dilithium-2 Public Key<sup class="mock">[mock]</sup></div><div class="field-value muted" id="s-dilithium-pk">—</div></div>
+<div class="field"><div class="field-label">Dilithium-2 Signature<sup class="mock">[mock]</sup></div><div class="field-value muted" id="s-dilithium-sig">—</div></div>
+<div class="field"><div class="field-label">ss₁ (ECDH shared secret)</div><div class="field-value muted" id="s-ss1">—</div></div>
+<div class="field"><div class="field-label">ss₂ (ML-KEM shared secret)<sup class="mock">[mock]</sup></div><div class="field-value muted" id="s-ss2">—</div></div>
+<div class="field"><div class="field-label">Master Secret</div><div class="field-value muted" id="s-master">—</div></div>
+<div class="field"><div class="field-label">Finished MAC</div><div class="field-value muted" id="s-finished">—</div></div>
+</div>
+</div>
+</div>
+
+<!-- HKDF DERIVATION -->
+<h2>HKDF Derivation</h2>
+<div class="equation-block" id="hkdf-block">
+ss₁ ‖ ss₂ &nbsp;→&nbsp; HKDF-Extract(salt=0x00…, IKM=ss₁‖ss₂) &nbsp;→&nbsp; HKDF-Expand(info="hybrid tls master", L=32) &nbsp;→&nbsp; <b>master_secret</b>
+<div id="hkdf-output" class="muted" style="margin-top:0.4rem;">Awaiting derivation…</div>
+</div>
+
+<!-- VERIFICATION -->
+<h2>Verification</h2>
+<div id="verification-box" class="notice info">Awaiting handshake completion…</div>
+
+<!-- SIZES & PERFORMANCE -->
+<h2>Sizes &amp; Performance</h2>
+<div class="tables-row">
+<div class="panel">
+<div class="panel-header">Key &amp; Message Sizes</div>
+<div class="panel-body">
+<table class="wiki" id="sizes-table">
+<thead><tr><th>Component</th><th>Size (bytes)</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>X25519 public key</td><td id="sz-x25519">—</td><td>ECDH P-256 (WebCrypto proxy)</td></tr>
+<tr><td>ML-KEM-768 public key</td><td>1184</td><td>Module-LWE, k=3<sup class="mock">[mock]</sup></td></tr>
+<tr><td>ML-KEM-768 ciphertext</td><td>1088</td><td>Encapsulation output<sup class="mock">[mock]</sup></td></tr>
+<tr><td>Dilithium-2 public key</td><td>1312</td><td>Module-LWE signature<sup class="mock">[mock]</sup></td></tr>
+<tr><td>Dilithium-2 signature</td><td>2420</td><td>CertificateVerify<sup class="mock">[mock]</sup></td></tr>
+<tr><td>ECDH shared secret</td><td>32</td><td>Derived via WebCrypto</td></tr>
+<tr><td>ML-KEM shared secret</td><td>32</td><td>Deterministic mock<sup class="mock">[mock]</sup></td></tr>
+<tr><td>Master secret (HKDF)</td><td>32</td><td>HKDF-SHA256 output</td></tr>
+<tr><td>Finished MAC</td><td>32</td><td>HMAC-SHA256</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="panel">
+<div class="panel-header">Phase Timings</div>
+<div class="panel-body">
+<table class="wiki" id="timing-table">
+<thead><tr><th>Phase</th><th>Duration (ms)</th></tr></thead>
+<tbody id="timing-body">
+<tr><td>Step 1 — Client keygen</td><td id="t1">—</td></tr>
+<tr><td>Step 2 — ClientHello</td><td id="t2">—</td></tr>
+<tr><td>Step 3 — Server keygen + encaps</td><td id="t3">—</td></tr>
+<tr><td>Step 4 — ServerHello</td><td id="t4">—</td></tr>
+<tr><td>Step 5 — Server auth</td><td id="t5">—</td></tr>
+<tr><td>Step 6 — Client ECDH + decaps + verify</td><td id="t6">—</td></tr>
+<tr><td>Step 7 — HKDF derive</td><td id="t7">—</td></tr>
+<tr><td>Step 8 — Finished (HMAC)</td><td id="t8">—</td></tr>
+<tr><td>Step 9 — Verify</td><td id="t9">—</td></tr>
+<tr><td><b>Total</b></td><td id="t-total"><b>—</b></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+
+<!-- TLS SLOWDOWN COEFFICIENT (Priority 2) -->
+<h2>TLS Slowdown Coefficient</h2>
+<div class="panel" style="margin-bottom:1rem;">
+<div class="panel-header">Benchmark: Hybrid vs. Classical (SoK Paper Methodology)</div>
+<div class="panel-body">
+<p style="font-size:12px;margin-bottom:0.5rem;">The <b>TLS slowdown coefficient</b> is defined as <code>t<sub>pq</sub> / t<sub>c</sub></code>, where <code>t<sub>pq</sub></code> is the hybrid post-quantum handshake time and <code>t<sub>c</sub></code> is a classical ECDHE+ECDSA baseline. A coefficient of 1.0× means identical performance. <span class="muted">[SoK §A.2, Tables 4 &amp; 5]</span></p>
+<table class="wiki">
+<tbody>
+<tr><td>Hybrid handshake time (t<sub>pq</sub>)</td><td id="coeff-tpq">—</td></tr>
+<tr><td>Classical baseline time (t<sub>c</sub>)</td><td id="coeff-tc">—</td></tr>
+<tr><td><b>Slowdown coefficient (t<sub>pq</sub> / t<sub>c</sub>)</b></td><td id="coeff-value"><b>—</b></td></tr>
+</tbody>
+</table>
+<p class="muted" style="margin-top:0.4rem;">SoK paper reference values (real implementations): Kyber L1 key exchange = 1.06×, Dilithium L2 auth = 1.02×. Browser-based values will differ due to WebCrypto overhead and mock PQ operations.</p>
+</div>
+</div>
+
+<!-- SECURITY ARGUMENT -->
+<h2>Security Argument</h2>
+<div class="panel" style="margin-bottom:1rem;">
+<div class="panel-header">Hybrid Security Model — IND-CCA Reduction</div>
+<div class="panel-body">
+<table class="wiki security">
+<thead><tr><th>Scenario</th><th>Compromised</th><th>Protected By</th><th>Conclusion</th></tr></thead>
+<tbody>
+<tr>
+<td>Quantum computer breaks X25519 (Shor's algorithm solves ECDLP)</td>
+<td><code>ss₁</code></td>
+<td>ML-KEM-768 (<code>ss₂</code>, Module-LWE assumed hard for BQP)</td>
+<td style="color:#14866d;font-weight:700;">Confidentiality preserved</td>
+</tr>
+<tr>
+<td>ML-KEM-768 implementation flaw or lattice breakthrough</td>
+<td><code>ss₂</code></td>
+<td>X25519 (<code>ss₁</code>, ECDLP hard classically)</td>
+<td style="color:#14866d;font-weight:700;">Confidentiality preserved</td>
+</tr>
+<tr>
+<td>Quantum computer forges ECDSA certificates (Shor's algorithm)</td>
+<td>Classical auth</td>
+<td>Dilithium-2 (Module-LWE signature, NIST standardized)</td>
+<td style="color:#14866d;font-weight:700;">Authenticity preserved</td>
+</tr>
+<tr>
+<td>Dilithium-2 broken (lattice assumption fails)</td>
+<td>PQ auth</td>
+<td>Classical ECDSA still valid (hybrid PKI with dual certificates)</td>
+<td style="color:#14866d;font-weight:700;">Authenticity preserved</td>
+</tr>
+</tbody>
+</table>
+<p style="font-size:12px;margin-top:0.5rem;color:#54595d;">
+The hybrid construction ensures that both confidentiality and authenticity are at least as strong as the <em>stronger</em> component. An attacker must break <b>both</b> the classical and post-quantum primitives simultaneously. This follows the IND-CCA hybrid security argument formalized by Bindel et al.<sup>[1]</sup> and the SoK paper's Observations 1, 2, and 5.
+</p>
+</div>
+</div>
+
+<!-- WHY HYBRID? (Priority 3) -->
+<h2>Why Hybrid? — Lessons from SIKE</h2>
+<div class="edu-box">
+<p><b>The SIKE cautionary tale.</b> SIKE (Supersingular Isogeny Key Encapsulation) was a promising post-quantum KEM that reached the <em>4th round</em> of NIST's standardization process. With the smallest key sizes among all candidates (~0.5× lattice-based KEMs), it appeared ideal for bandwidth-constrained environments. However, in 2022, Castryck and Decru demonstrated a devastating key recovery attack that broke SIKE completely — on a standard laptop, in hours.<sup>[5]</sup></p>
+<p style="margin-top:0.4rem;"><b>Why this matters:</b> If a system had relied <em>solely</em> on SIKE for confidentiality, all past and present communications would be compromised. A hybrid approach (SIKE + ECDHE) would have maintained security through the classical component. <span class="muted">[SoK §7.1]</span></p>
+<p style="margin-top:0.4rem;"><b>Regulatory context:</b> The German Federal Office for Information Security (BSI) and the EU's eIDAS regulation both <em>require</em> hybrid cryptography during migration to post-quantum standards. <span class="muted">[SoK §4.3, Observation 2]</span></p>
+</div>
+
+<!-- REFERENCES -->
+<h2>References</h2>
+<div class="references">
+<ol>
+<li>Bindel, N., Brendel, J., Fischlin, M., Goncalves, B., &amp; Stebila, D. (2023). "Hybrid Key Encapsulation Mechanisms and Authenticated Key Exchange." <i>Cryptology ePrint Archive</i>, Report 2023/1873.</li>
+<li>Schwabe, P., Stebila, D., &amp; Wiggers, T. (2020). "Post-Quantum TLS without Handshake Signatures." <i>ACM CCS 2020</i>. Foundational work on KEMTLS and hybrid TLS 1.3.</li>
+<li>National Institute of Standards and Technology (2024). "Module-Lattice-Based Key-Encapsulation Mechanism Standard (ML-KEM)." <i>FIPS 203</i>.</li>
+<li>Alnahawi, N., Müller, J., Oupický, J., &amp; Wiesmaier, A. (2024). "SoK: Post-Quantum TLS Handshake." Systematization of knowledge covering PQ authentication, key exchange, and AKE in TLS.</li>
+<li>Castryck, W. &amp; Decru, T. (2023). "An Efficient Key Recovery Attack on SIDH." <i>EUROCRYPT 2023</i>. The attack that broke SIKE.</li>
+<li>Rescorla, E. (2018). "The Transport Layer Security (TLS) Protocol Version 1.3." <i>RFC 8446</i>. IETF.</li>
+<li>Stebila, D., Fluhrer, S., &amp; Gueron, S. (2023). "Hybrid Key Exchange in TLS 1.3." <i>IETF Internet-Draft</i>. Defines the concatenation approach used in this simulator.</li>
+<li>Alagic, G. et al. (2022). "Status Report on the Third Round of the NIST PQC Standardization Process." <i>NIST IR 8413</i>.</li>
+</ol>
+</div>
+
+<script src="simulator.js"></script>
+</body>
+</html>
